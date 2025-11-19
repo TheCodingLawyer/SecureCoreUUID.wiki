@@ -418,3 +418,4 @@ Check if config loaded correctly:
 
 Output shows current settings and database connection status.
 
+

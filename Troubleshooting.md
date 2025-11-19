@@ -338,9 +338,120 @@ Set proxy to **online mode**:
 ```yaml
 # BungeeCord config.yml
 online_mode: true  # Must be true
-```
+   ```
 
 Restart proxy.
+
+---
+
+## Proxy Reservation Database Errors
+
+### Symptom
+
+```
+[SEVERE] [SecureCoreBungee] Failed to initialize database
+[SEVERE] [SecureCoreBungee] Reservation checks will be DISABLED!
+java.sql.SQLException: No suitable driver
+```
+
+or
+
+```
+[SEVERE] [Database Error] Failed to check reservation for PlayerName:
+[SQLITE_ERROR] SQL error or missing database (no such table: reserved_usernames)
+```
+
+### Cause: SQLite Not Supported for Proxy Reservations
+
+SQLite JDBC drivers have classloader compatibility issues with proxy plugins (Velocity/BungeeCord). Additionally, SQLite does not support real-time synchronization across multiple servers.
+
+**Solution: Use MySQL for Proxy-Level Reservations**
+
+Username reservation checks at the proxy level require MySQL.
+
+**Step 1: Create MySQL Database**
+
+```sql
+CREATE DATABASE securecoreuuid;
+CREATE USER 'secureuuid'@'localhost' IDENTIFIED BY 'your_password';
+GRANT ALL PRIVILEGES ON securecoreuuid.* TO 'secureuuid'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+For remote connections (proxy and backends on different machines):
+
+```sql
+CREATE USER 'secureuuid'@'%' IDENTIFIED BY 'your_password';
+GRANT ALL PRIVILEGES ON securecoreuuid.* TO 'secureuuid'@'%';
+FLUSH PRIVILEGES;
+```
+
+**Step 2: Configure All Servers to Use MySQL**
+
+Backend config.yml:
+```yaml
+database:
+  type: "mysql"
+  host: "localhost"
+  port: 3306
+  name: "securecoreuuid"
+  user: "secureuuid"
+  password: "your_password"
+  max-connections: 10
+```
+
+Proxy config (BungeeCord: config.yml):
+```yaml
+database:
+  type: "mysql"
+  host: "localhost"
+  port: 3306
+  name: "securecoreuuid"
+  user: "secureuuid"
+  password: "your_password"
+  max-connections: 5
+
+reservation:
+  enabled: true
+```
+
+Proxy config (Velocity: config.toml):
+```toml
+[database]
+type = "mysql"
+host = "localhost"
+port = 3306
+name = "securecoreuuid"
+user = "secureuuid"
+password = "your_password"
+max-connections = 5
+
+[reservation]
+enabled = true
+```
+
+**Step 3: Restart Backend First, Then Proxy**
+
+1. Start backend server(s) first - they create the database tables
+2. Then start proxy server - it will connect to existing database
+
+**Alternative: Disable Proxy Reservation Checks**
+
+If you do not want to setup MySQL, you can disable reservation checks at the proxy level:
+
+BungeeCord config.yml:
+```yaml
+reservation:
+  enabled: false
+```
+
+Velocity config.toml:
+```toml
+[reservation]
+enabled = false
+```
+
+The backend servers will still enforce username reservations during the pre-login phase. This is less efficient but works with SQLite.
 
 ---
 
@@ -550,4 +661,5 @@ When reporting issues, provide:
 7. **What you tried:** Steps already attempted
 
 The more information, the faster we can help!
+
 

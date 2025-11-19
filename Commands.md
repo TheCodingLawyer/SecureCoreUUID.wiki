@@ -435,3 +435,4 @@ Add to `default` group permissions.
 - Monitor joins with debug enabled: `/securecoreuuid debug events on`
 - Backup database before running cleanup: `securecoreuuid.db`
 
+
